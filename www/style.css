@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Night Owl Food Truck. Copyright (C) 2026 Carol and Josh (jhdrummer3). */
+:root { --bg: #f4f3fa; --fg: #16162a; --card: #fff; --line: #343a7a; --focus: #dfe2f7; --ring: #1d4ed8; --soft: #4a4c66; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { font-size: 112.5%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; }
+body.big { font-size: 140%; }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 5rem; }
+h1 { font-size: 1.9rem; margin: 0.3rem 0 0.6rem; }
+h2 { font-size: 1.35rem; margin: 1.2rem 0 0.4rem; }
+h1:focus, h2:focus { outline: none; }
+p { margin: 0.35rem 0 0.7rem; }
+.sub { color: var(--soft); }
+button, select { font: inherit; }
+button { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; margin: 0.4rem 0; padding: 0.75rem 1rem; background: var(--card); color: var(--fg); border: 2px solid var(--line); border-radius: 0.8rem; cursor: pointer; min-height: 3rem; }
+button:hover { background: var(--focus); }
+button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 4px solid var(--ring); outline-offset: 2px; }
+button.main { font-weight: 700; font-size: 1.15rem; background: var(--line); color: #fff; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 0.6rem; }
+.row button { justify-content: center; text-align: center; }
+canvas { display: block; width: 100%; max-width: 56rem; height: auto; border-radius: 1rem; background: #12121e; }
+.card { background: var(--card); border: 2px solid var(--line); border-radius: 1rem; padding: 0.8rem 1.1rem; margin: 0.7rem 0; }
+.card p { margin: 0.2rem 0; }
+.entry { margin: 0.7rem 0; }
+.entry label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+select { width: 100%; padding: 0.6rem; border: 2px solid var(--line); border-radius: 0.6rem; background: #fff; color: var(--fg); }
+.check { display: flex; gap: 0.7rem; align-items: center; margin: 0.35rem 0; padding: 0.4rem 0.2rem; }
+.check input { width: 1.6rem; height: 1.6rem; flex: none; }
+.swatch { width: 1.4rem; height: 1.4rem; border-radius: 0.4rem; flex: none; border: 2px solid rgba(0,0,0,.25); }
+.money { font-size: 1.3rem; font-weight: 700; }
+#status { position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 0.6rem 1rem; background: #dcdff2; border-top: 2px solid var(--line); min-height: 2.6rem; }
+body.contrast { --bg: #000; --fg: #fff; --card: #000; --line: #ffde00; --focus: #333; --ring: #00e5ff; --soft: #ddd; }
+body.contrast #status { background: #111; }
+body.contrast select { background: #000; color: #fff; }
+body.contrast button.main { background: #ffde00; color: #000; }
+.entry input { width: 100%; padding: 0.7rem; border: 2px solid var(--line); border-radius: 0.6rem; font: inherit; }
+.items { display: block; }
+.sr { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

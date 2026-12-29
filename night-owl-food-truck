@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Carol and Josh (jhdrummer3).
+# Starts Night Owl Food Truck from this folder (the Linux download from GitHub).
+# If something it needs is missing, it first runs scripts/build-linux.sh, which
+# installs what is needed, adds the AI voice engine for the characters, and adds Night Owl Food Truck to the menu.
+HERE=$(cd "$(dirname "$0")" && pwd)
+ready() {
+  command -v gjs >/dev/null 2>&1 &&
+    gjs -c 'imports.gi.versions.Gtk = "3.0"; imports.gi.Gtk; imports.gi.versions.Gst = "1.0"; imports.gi.Gst; imports.gi.versions.Soup = "3.0"; imports.gi.Soup;' >/dev/null 2>&1
+}
+if ready; then exec gjs "$HERE/linux/main.js" "$@"; fi
+if [ -z "${SONA_STARTER_RAN:-}" ]; then
+  SONA_STARTER_RAN=1; export SONA_STARTER_RAN
+  echo "Night Owl Food Truck needs a few things first. Running the Linux installer."
+  bash "$HERE/scripts/build-linux.sh" || exit 1
+  for c in "$HOME/.local/bin/night-owl-food-truck" "$HOME/.nix-profile/bin/night-owl-food-truck"; do
+    [ -x "$c" ] && exec "$c" "$@"
+  done
+  ready && exec gjs "$HERE/linux/main.js" "$@"
+fi
+echo "Night Owl Food Truck could not start. Run: bash \"$HERE/scripts/build-linux.sh\"" >&2
+exit 1

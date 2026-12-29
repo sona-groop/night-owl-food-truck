@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Night Owl Food Truck
+Comment=Run a late-night food truck by ear: cook, fill the bag, and meet the people of the night. An accessible audio game.
+Exec=night-owl-food-truck
+Icon=org.sona.NightOwlFoodTruck
+Terminal=false
+Categories=Game;AdventureGame;Simulation;
+Keywords=food;truck;cooking;fryer;restaurant;audio game;accessible;blind;

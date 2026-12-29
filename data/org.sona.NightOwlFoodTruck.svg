@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Night Owl Food Truck</title>
+  <!-- Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#1b2050"/>
+  <circle cx="206" cy="50" r="17" fill="#f7f0cf"/>
+  <!-- the owl, looking over the roof -->
+  <path d="M82 106 V62 L70 32 L100 46 H128 L158 32 L146 62 V106 Z" fill="#9a6a3c"/>
+  <circle cx="98" cy="70" r="19" fill="#f7f0cf"/><circle cx="130" cy="70" r="19" fill="#f7f0cf"/>
+  <circle cx="98" cy="70" r="9" fill="#1b2050"/><circle cx="130" cy="70" r="9" fill="#1b2050"/>
+  <path d="M106 84 h16 l-8 14 z" fill="#ffb02e"/>
+  <!-- the truck -->
+  <path d="M28 106 H190 V136 H212 L230 166 V204 H28 Z" fill="#cf3a30"/>
+  <path d="M198 146 H208 L219 166 H198 Z" fill="#bfe3f5"/>
+  <rect x="48" y="138" width="124" height="38" rx="4" fill="#ffd34d"/>
+  <path d="M40 118 H180 V138 H40 Z" fill="#f4f1e4"/>
+  <path d="M60 118 h20 v20 h-20z M100 118 h20 v20 h-20z M140 118 h20 v20 h-20z" fill="#2e8b8b"/>
+  <!-- fries in the window -->
+  <path d="M96 158 l-4 -14 h6 l2 14z M104 158 v-18 h6 v18z M114 158 l3 -15 h6 l-3 15z" fill="#fff2b0"/>
+  <path d="M92 156 h34 l-4 20 h-26 z" fill="#a92a22"/>
+  <circle cx="72" cy="206" r="20" fill="#0d1030"/><circle cx="72" cy="206" r="8" fill="#f4f1e4"/>
+  <circle cx="190" cy="206" r="20" fill="#0d1030"/><circle cx="190" cy="206" r="8" fill="#f4f1e4"/>
+</svg>

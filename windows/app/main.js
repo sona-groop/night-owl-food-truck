@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Night Owl Food Truck for Windows: shows the game (www) in a window that NVDA, JAWS and
+// Narrator can read, and runs the Piper AI voices for the characters and the narrator.
+// It never loads the game from the internet; only the voices are downloaded, once.
+// Copyright (C) 2026 Carol and Josh (jhdrummer3).
+"use strict";
+const { app, BrowserWindow, Menu, ipcMain, session, Notification, Tray } = require("electron");
+const path = require("path"), fs = require("fs"), os = require("os"), { spawn } = require("child_process");
+if (!app.requestSingleInstanceLock()) app.quit();
+// Tests only (never set on a real computer): no sound at all, and a self-test.
+const TEST = process.env.BP_TEST === "1";
+if (TEST) { app.commandLine.appendSwitch("mute-audio"); app.commandLine.appendSwitch("disable-speech-api"); }
+let win = null;
+const VOICES_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/";
+const PIPER = process.env.BP_PIPER || path.join(process.resourcesPath || __dirname, "piper", process.platform === "win32" ? "piper.exe" : "piper");
+const voiceDir = () => path.join(app.getPath("userData"), "voices");
+app.on("second-instance", openWindow);
+function openWindow() { if (!win || win.isDestroyed()) createWindow(); else { if (win.isMinimized()) win.restore(); win.focus(); } }
+ipcMain.on("reader", e => { e.returnValue = app.accessibilitySupportEnabled; });
+ipcMain.on("test", e => { e.returnValue = TEST; });
+function event(data) { if (win && !win.isDestroyed()) win.webContents.send("host-event", data); }
+const downloading = {};
+function voiceId(v) { if (!/^[a-z]{2}_[A-Z]{2}-[a-z_]+-(x_low|low|medium|high)$/.test(v || "")) throw new Error("bad voice"); return v; }
+function voiceUrl(v) { const m = /^([a-z]{2})_([A-Z]{2})-(.+)-(x_low|low|medium|high)$/.exec(v); return VOICES_URL + m[1] + "/" + m[1] + "_" + m[2] + "/" + m[3] + "/" + m[4] + "/" + v + ".onnx"; }
+async function download(url, file) {
+  const r = await fetch(url, { redirect: "follow" }); if (!r.ok) throw new Error("HTTP " + r.status);
+  const out = fs.createWriteStream(file + ".part");
+  for await (const chunk of r.body) out.write(chunk);
+  await new Promise((res, rej) => out.end(err => err ? rej(err) : res()));
+  fs.renameSync(file + ".part", file);
+}
+async function voiceReady(v) {
+  v = voiceId(v); const dir = voiceDir(), model = path.join(dir, v + ".onnx");
+  if (fs.existsSync(model) && fs.existsSync(model + ".json")) return model;
+  if (!downloading[v]) downloading[v] = (async () => {
+    fs.mkdirSync(dir, { recursive: true });
+    event({ type: "voice", text: "Downloading a voice, 60 to 120 megabytes. This happens only once." });
+    await download(voiceUrl(v) + ".json", model + ".json"); await download(voiceUrl(v), model);
+    return model;
+  })().finally(() => { delete downloading[v]; });
+  return downloading[v];
+}
+// The Piper engine of 2023 (the one in the Windows download) refuses voice files that list
+// two-letter sounds such as "aɪ", which newer voices do. It gets a copy without them.
+const OLD_PIPER = ["piper_phonemize.dll", "libpiper_phonemize.so.1"].some(f => fs.existsSync(path.join(path.dirname(PIPER), f)));
+function oldConfig(model) {
+  const out = model + ".old.json";
+  if (fs.existsSync(out)) return out;
+  const c = JSON.parse(fs.readFileSync(model + ".json", "utf8")), m = c.phoneme_id_map || {};
+  for (const k of Object.keys(m)) if ([...k].length !== 1) delete m[k];
+  fs.writeFileSync(out + ".part", JSON.stringify(c)); fs.renameSync(out + ".part", out);
+  return out;
+}
+// Each Piper takes about 100 megabytes, so at most two run at once and at most four lines wait. The
+// newest line goes first; older ones are dropped, so lines skipped quickly never fill the memory.
+const PIPER_MAX = 2, PIPER_WAIT = 4, piperJobs = [];
+let piperRunning = 0;
+function runPiper(args, text) { return new Promise((res, rej) => { piperJobs.push({ args, text, res, rej }); piperNext(); while (piperJobs.length > PIPER_WAIT) piperJobs.shift().rej(new Error("the line is not needed any more")); }); }
+function piperNext() {
+  while (piperRunning < PIPER_MAX && piperJobs.length) {
+    const job = piperJobs.pop(); piperRunning++;
+    let over = false;
+    const end = err => { if (over) return; over = true; clearTimeout(timer); piperRunning--; if (err) job.rej(err); else job.res(); piperNext(); };
+    const p = spawn(PIPER, job.args, { windowsHide: true, cwd: path.dirname(PIPER) });
+    const timer = setTimeout(() => p.kill(), 60000);   // one that never finishes cannot hold its place forever
+    p.on("error", end); p.on("exit", code => end(code === 0 ? null : new Error("piper " + code)));
+    p.stdin.on("error", () => { /* it stopped early; its exit says so */ });
+    p.stdin.end(job.text, "utf8");
+  }
+}
+async function synth(a) {
+  const model = await voiceReady(a.voice);
+  const text = String(a.text || "").replace(/\s+/g, " ").slice(0, 2000);
+  const out = path.join(os.tmpdir(), "night-owl-food-truck-" + process.pid + "-" + Math.random().toString(36).slice(2) + ".wav");
+  const rate = Math.max(0.5, Math.min(2, Number(a.rate) || 1));
+  const args = ["--model", model, "--output_file", out, "--length_scale", String(1 / rate), "--sentence_silence", "0.15"];
+  if (OLD_PIPER) args.push("--config", oldConfig(model));
+  await runPiper(args, text + "\n");
+  const wav = fs.readFileSync(out); fs.unlink(out, () => {});
+  if (TEST) console.log("SELFTEST synth " + a.voice + " " + wav.length + " bytes");
+  return { wav: wav.toString("base64") };
+}
+const methods = {
+  synth,
+  quit: () => { if (away.length && !TEST) { if (win) win.close(); } else app.quit(); return true; },
+  away: a => { setAway(a.jobs); return true; },
+  shot: async a => { if (!TEST || !process.env.BP_SHOTS || !/^[\w-]+$/.test(a.name || "")) return false; const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(process.env.BP_SHOTS, a.name + ".png"), img.toPNG()); return true; }
+};
+// While the game is closed, Pip runs the truck: the program stays in the notification area, without a
+// window, tells about each customer, and ends by itself after the last one.
+let away = [], awayTimer = null, tray = null;
+// Windows shows notifications only for a program whose name it knows. The installer writes the name; this does it for the zip.
+function knownToWindows() {
+  if (process.platform !== "win32" || TEST) return;
+  spawn("reg.exe", ["add", "HKCU\\Software\\Classes\\AppUserModelId\\org.sona.NightOwlFoodTruck", "/v", "DisplayName", "/t", "REG_SZ", "/d", "Night Owl Food Truck", "/f"], { windowsHide: true, stdio: "ignore" }).on("error", () => { /* then the pay is still there, only without notifications */ });
+}
+function setAway(jobs) { away = Array.isArray(jobs) ? jobs.filter(j => j && Number.isFinite(j.at) && j.at > Date.now()).slice(0, 48) : []; clearTimeout(awayTimer); if (away.length) { knownToWindows(); awayNext(); } }
+function awayNext() { awayTimer = setTimeout(() => {
+  const due = away.filter(j => j.at <= Date.now()); away = away.filter(j => j.at > Date.now());
+  if (due.length && !TEST && Notification.isSupported()) { const n = new Notification({ title: "Night Owl Food Truck", body: due.length === 1 ? String(due[0].text) : "Pip served " + due.length + " customers.", silent: true }); n.on("click", openWindow); n.show(); }
+  if (away.length) awayNext(); else if (!win || win.isDestroyed()) app.quit();
+}, Math.max(1000, Math.min(60000, away[0].at - Date.now()))); }
+function showTray() {
+  if (tray) return; tray = new Tray(path.join(__dirname, "icon.ico")); tray.setToolTip("Night Owl Food Truck: Pip is running the truck");
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: "&Open the game, and collect the pay", click: openWindow }, { label: "&Quit. Pip goes on, without notifications", click: () => app.quit() }])); tray.on("click", openWindow);
+}
+ipcMain.handle("host", (_e, method, args) => { const f = methods[method]; if (!f) throw new Error("unknown"); return f(args || {}); });
+if (process.platform === "win32") app.setAppUserModelId("org.sona.NightOwlFoodTruck");
+app.whenReady().then(() => {
+  session.defaultSession.webRequest.onBeforeRequest((d, done) => done({ cancel: !/^(file|blob|data|devtools):/.test(d.url) }));
+  session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: "&File", submenu: [{ role: "quit", label: "E&xit" }] },
+    { label: "&View", submenu: [{ role: "zoomIn" }, { role: "zoomOut" }, { role: "resetZoom" }, { role: "togglefullscreen" }] }
+  ]));
+  createWindow();
+});
+function createWindow() {
+  if (tray) { tray.destroy(); tray = null; }
+  win = new BrowserWindow({ width: 1000, height: 860, title: "Night Owl Food Truck", icon: path.join(__dirname, "icon.ico"),
+    webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", e => e.preventDefault());
+  win.loadFile(path.join(__dirname, "www", "index.html"));
+  if (TEST && process.env.BP_SELFTEST) win.webContents.on("did-finish-load", () => {
+    win.webContents.executeJavaScript("window.appSelfTest()").then(r => { console.log("SELFTEST " + r); app.quit(); }, e => { console.log("SELFTEST FAILED " + e); app.exit(1); });
+  });
+  win.on("closed", () => { win = null; });
+}
+app.on("window-all-closed", () => { if (!away.length || TEST) app.quit(); else showTray(); });
