@@ -17,7 +17,7 @@
 // G.pv changes whenever the page changes.
 "use strict";
 var NO = (function () {
-var VERSION = "1.0.0", NAME = "Night Owl Food Truck", D = NOD, K = NOK, rng = K.rng, say = K.say, snd = K.snd, hash = K.hash, cap = K.cap;
+var VERSION = "1.0.1", NAME = "Night Owl Food Truck", D = NOD, K = NOK, rng = K.rng, say = K.say, snd = K.snd, hash = K.hash, cap = K.cap;
 var AWAY_EVERY = 20 * 60 * 1000, AWAY_MOST = 24;   // one customer every 20 minutes, for 8 hours
 function help(t) { return { say: t, who: "help", urgent: true }; }
 function low(s) { if (/^(I|[A-Z]{2,})\b/.test(s)) return s; return s.charAt(0).toLowerCase() + s.slice(1); }
